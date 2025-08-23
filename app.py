@@ -110,19 +110,24 @@ def _authed():
     if not session.get("authed"):
         abort(401)
 
+# in app.py, replace _forward_csv body with try/except:
 def _forward_csv(path, params):
-    """Forward a GET to the main app's /admin/* with the admin token, stream CSV back to the user."""
     if not ADMIN_TOKEN or not MAIN_API_BASE:
         abort(500, "ADMIN_TOKEN or MAIN_API_BASE not configured")
     url = f"{MAIN_API_BASE.rstrip('/')}{path}"
-    with requests.get(url, params=params, headers={"X-Admin-Token": ADMIN_TOKEN}, stream=True, timeout=60) as r:
-        if r.status_code != 200:
-            abort(r.status_code, r.text)
-        headers = {}
-        # Derive a filename:
-        filename = params.get("download_as", "export.csv")
-        headers["Content-Disposition"] = f'attachment; filename="{filename}"'
-        return Response(r.iter_content(chunk_size=8192), headers=headers, mimetype="text/csv")
+    try:
+        with requests.get(
+            url, params=params,
+            headers={"X-Admin-Token": ADMIN_TOKEN},
+            stream=True, timeout=30
+        ) as r:
+            if r.status_code != 200:
+                abort(r.status_code, f"Upstream {url} returned {r.status_code}: {r.text[:400]}")
+            headers = {"Content-Disposition": f'attachment; filename="{params.get("download_as","export.csv")}"'}
+            return Response(r.iter_content(chunk_size=8192), headers=headers, mimetype="text/csv")
+    except requests.RequestException as e:
+        abort(502, f"Could not reach MAIN_API_BASE: {e}")
+
 
 @app.get("/download/usage.csv")
 def download_usage_csv():
