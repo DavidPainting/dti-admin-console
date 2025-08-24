@@ -44,6 +44,13 @@ TEMPLATE = """
       <form method="post" action="{{ url_for('logout') }}"><button>Sign out</button></form>
     </div>
 
+    <form method="get" action="{{ url_for('download_all_csv') }}">
+      <h3>Export all tables</h3>
+      <div style="margin-top:.75rem"><button type="submit">Download all_tables.csv</button></div>
+      <p class="muted">Includes every whitelisted table in one file.</p>
+    </form>
+
+
     <form method="get" action="{{ url_for('download_usage_csv') }}">
       <h3>Monthly usage</h3>
       <label>Month (YYYY-MM)</label>
@@ -128,6 +135,10 @@ def _forward_csv(path, params):
     except requests.RequestException as e:
         abort(502, f"Could not reach MAIN_API_BASE: {e}")
 
+@app.get("/download/all.csv")
+def download_all_csv():
+    _authed()
+    return _forward_csv("/admin/export-all.csv", {"download_as": "all_tables.csv"})
 
 @app.get("/download/usage.csv")
 def download_usage_csv():
